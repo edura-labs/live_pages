@@ -2,7 +2,7 @@ name: live_pages
 description: >-
   Paged lists that refresh in place. New and changed items are merged in, so a refresh keeps every page already loaded
   and the item someone is reading.
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/edura-labs/live_pages
 repository: https://github.com/edura-labs/live_pages
 issue_tracker: https://github.com/edura-labs/live_pages/issues
@@ -11,6 +11,14 @@ topics:
   - infinite-scroll
   - list
   - ui
+
+screenshots:
+  - description: Scrolling to the end shows a spinner, then more payments.
+    path: doc/more_light.webp
+  - description: A Load more button loads the next payments.
+    path: doc/button_light.webp
+  - description: A pull brings in new payments at the top.
+    path: doc/refresh_light.webp
 
 environment:
   sdk: ^3.6.0

@@ -6,6 +6,11 @@ the item someone is reading. No dependencies, and no state management to adopt.
 [![CI](https://github.com/edura-labs/live_pages/actions/workflows/ci.yml/badge.svg)](https://github.com/edura-labs/live_pages/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](https://github.com/edura-labs/live_pages/blob/main/LICENSE)
 
+| Load more at the end | Or with a button | Refresh in place |
+| --- | --- | --- |
+| <img alt="Scrolling to the end shows a spinner, then more payments" width="240" src="https://raw.githubusercontent.com/edura-labs/live_pages/main/doc/more_light.webp"> | <img alt="A Load more button loads the next payments" width="240" src="https://raw.githubusercontent.com/edura-labs/live_pages/main/doc/button_light.webp"> | <img alt="A pull brings in new payments at the top" width="240" src="https://raw.githubusercontent.com/edura-labs/live_pages/main/doc/refresh_light.webp"> |
+| <img alt="Scrolling to the end shows a spinner, then more payments, in dark mode" width="240" src="https://raw.githubusercontent.com/edura-labs/live_pages/main/doc/more_dark.webp"> | <img alt="A Load more button loads the next payments, in dark mode" width="240" src="https://raw.githubusercontent.com/edura-labs/live_pages/main/doc/button_dark.webp"> | <img alt="A pull brings in new payments at the top, in dark mode" width="240" src="https://raw.githubusercontent.com/edura-labs/live_pages/main/doc/refresh_dark.webp"> |
+
 ```dart
 final pages = LivePages(
   fetch: (String? cursor) async {
@@ -22,7 +27,8 @@ CustomScrollView(
 )
 ```
 
-The first page loads by itself, and the next one before the end is reached. Call `pages.dispose()` when done.
+The first page loads by itself. Reaching the end loads more, with the platform's own spinner there meanwhile: Cupertino on
+iOS and macOS, Material elsewhere. Call `pages.dispose()` when done.
 
 ## Why another one?
 
@@ -59,11 +65,34 @@ pages.update(payment.copyWith(note: 'Rent'));
 pages.remove(payment.id);
 ```
 
-**Failures.** The list shows a button to try again. Pass `errorBuilder` for your own words or language, and
-`loadingBuilder` and `empty` for the rest. When a refresh fails the items stay, and `pages.refreshError` says why.
+**A "Load more" button** instead of loading at the end:
+
+```dart
+SliverLivePages(pages: pages, loadOnTap: true, itemBuilder: ...)
+```
+
+**Failures.** The list shows a button to try again. When a refresh fails the items stay, and `pages.refreshError` says why.
 
 **Your own layout.** `LivePages` is a `ChangeNotifier`. Listen to it, build `pages.items` as a grid or anything else, and
 call `pages.loadMore()` near the end. Only `SliverLivePages` keeps the place of what is on the screen.
+
+## Options
+
+Everything `SliverLivePages` shows can be changed. Builders can tell the first page from later ones by
+`pages.items.isEmpty`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `itemBuilder` | required | Builds an item |
+| `separatorBuilder` | none | Builds what goes between two items |
+| `loadOnTap` | `false` | Loads more with a button, not by reaching the end |
+| `ahead` | `0` | How many items before the end to load more, to show less of the spinner |
+| `loadMoreLabel`, `retryLabel` | English | The words on the two buttons |
+| `loadingBuilder` | the platform's spinner | Shown while a page loads |
+| `loadMoreBuilder` | the platform's button | Replaces the button of `loadOnTap` |
+| `errorBuilder` | the platform's button | Shown when loading failed |
+| `empty` | nothing | Shown when there are no items |
+| `end` | nothing | Shown below the items once all are loaded |
 
 ## Good to know
 

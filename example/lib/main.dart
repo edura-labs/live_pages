@@ -35,7 +35,12 @@ class ExampleApp extends StatelessWidget {
   const ExampleApp({super.key});
 
   @override
-  Widget build(BuildContext context) => const MaterialApp(title: 'live_pages', home: PaymentsPage());
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'live_pages',
+        theme: ThemeData(colorSchemeSeed: Colors.indigo),
+        darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark),
+        home: const PaymentsPage(),
+      );
 }
 
 class PaymentsPage extends StatefulWidget {

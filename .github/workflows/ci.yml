@@ -49,6 +49,7 @@ jobs:
         if: matrix.name == 'stable'
         shell: bash
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq webp
           dart pub global activate pana
           dart pub global run pana --no-warning --exit-code-threshold 0 . | tee pana.txt | tail -60 || lost=1
           echo "::notice::$(grep Points pana.txt)"

@@ -1,14 +1,14 @@
 // Its replacement, cupertino_ui, needs a newer Flutter than this package does, and so does material_ui.
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' show CupertinoButton;
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, precisionErrorTolerance;
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import 'live_pages.dart';
 
-/// Shows [LivePages] in a [CustomScrollView], and loads the next page before the end is reached.
+/// Shows [LivePages] in a [CustomScrollView], and loads more when the end is reached or a button is tapped.
 ///
 /// When items are added, moved or removed above the one someone is reading, it stays where it is on the screen. At the
 /// very top, new items show at once.
@@ -18,10 +18,16 @@ class SliverLivePages<T> extends StatefulWidget {
     super.key,
     required this.pages,
     required this.itemBuilder,
+    this.separatorBuilder,
+    this.loadOnTap = false,
+    this.ahead = 0,
+    this.loadMoreLabel = 'Load more',
+    this.retryLabel = 'Could not load. Try again',
     this.loadingBuilder,
+    this.loadMoreBuilder,
     this.errorBuilder,
     this.empty,
-    this.ahead = 5,
+    this.end,
   });
 
   /// The items to show. The sliver loads its first page, but does not dispose it.
@@ -30,17 +36,36 @@ class SliverLivePages<T> extends StatefulWidget {
   /// Builds one item. Its state is kept when it moves.
   final Widget Function(BuildContext context, T item) itemBuilder;
 
-  /// Shown below the items while there are more to load. A spinner in the style of the platform when null.
+  /// Builds what goes between the item at an index and the next one, such as a `Divider`. Nothing when null.
+  final IndexedWidgetBuilder? separatorBuilder;
+
+  /// Whether more is loaded by a button below the items, instead of by reaching the end. The first page always loads by
+  /// itself.
+  final bool loadOnTap;
+
+  /// How many items before the end to load more, so that people see less of the spinner. Not used with [loadOnTap].
+  final int ahead;
+
+  /// The words on the button of [loadOnTap].
+  final String loadMoreLabel;
+
+  /// The words on the button shown when loading failed.
+  final String retryLabel;
+
+  /// Shown while a page is loading: below the items, or alone for the first page. The platform's own spinner when null.
   final WidgetBuilder? loadingBuilder;
 
-  /// Shown below the items when loading failed. Call `retry` to try again. A button in English when null.
+  /// Shown below the items with [loadOnTap]. Call `loadMore` to load the next page. The platform's own button when null.
+  final Widget Function(BuildContext context, VoidCallback loadMore)? loadMoreBuilder;
+
+  /// Shown below the items when loading failed. Call `retry` to try again. The platform's own button when null.
   final Widget Function(BuildContext context, Object error, VoidCallback retry)? errorBuilder;
 
   /// Shown when the list has loaded and holds nothing.
   final Widget? empty;
 
-  /// How many items before the end the next page is loaded.
-  final int ahead;
+  /// Shown below the items once all of them are loaded, such as "That is all". Nothing when null.
+  final Widget? end;
 
   @override
   State<SliverLivePages<T>> createState() => _SliverLivePagesState<T>();
@@ -60,21 +85,37 @@ class _SliverLivePagesState<T> extends State<SliverLivePages<T>> {
   }
 
   Widget _end(BuildContext context) {
-    _loadMore();
-    final retry = widget.pages.loadMore;
-    if (widget.pages.error case final error?) {
-      return widget.errorBuilder?.call(context, error, retry) ??
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: _RetryButton(onPressed: retry),
-            ),
-          );
+    final LivePages(:items, :hasMore, :loading, :error, :loadMore) = widget.pages;
+    if (!hasMore) return widget.end!;
+    if (error != null) {
+      return widget.errorBuilder?.call(context, error, loadMore) ??
+          _Button(label: widget.retryLabel, onPressed: loadMore);
     }
+    if (widget.loadOnTap && !loading && items.isNotEmpty) {
+      return widget.loadMoreBuilder?.call(context, loadMore) ??
+          _Button(label: widget.loadMoreLabel, onPressed: loadMore);
+    }
+    _loadMore();
     return widget.loadingBuilder?.call(context) ??
         const Center(
           child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator.adaptive()),
         );
+  }
+
+  Widget _item(BuildContext context, List<T> items, int i) {
+    final item = widget.itemBuilder(context, items[i]);
+    final separator = widget.separatorBuilder;
+    if (separator == null) return item;
+    final direction = Scrollable.of(context).axisDirection;
+    // The last item is in a Flex too, or it would lose its state when another one follows it.
+    return Flex(
+      direction: axisDirectionToAxis(direction),
+      verticalDirection: direction == AxisDirection.up ? VerticalDirection.up : VerticalDirection.down,
+      textDirection: direction == AxisDirection.left ? TextDirection.rtl : TextDirection.ltr,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [item, if (i < items.length - 1) separator(context, i)],
+    );
   }
 
   @override
@@ -89,13 +130,13 @@ class _SliverLivePagesState<T> extends State<SliverLivePages<T>> {
             ids: ids,
             places: places,
             child: SliverList.builder(
-              itemCount: items.length + (hasMore ? 1 : 0),
+              itemCount: items.length + (hasMore || widget.end != null ? 1 : 0),
               // Not for the end of the list: following it would build it far off the screen, and load a page too many.
               findChildIndexCallback: (key) => key is _ItemKey ? places[key.value] : null,
               itemBuilder: (context, i) {
                 if (i == items.length) return KeyedSubtree(key: const ValueKey(_KeepPlace), child: _end(context));
-                if (hasMore && i >= items.length - widget.ahead) _loadMore();
-                return KeyedSubtree(key: _ItemKey(ids[i]), child: widget.itemBuilder(context, items[i]));
+                if (hasMore && !widget.loadOnTap && i >= items.length - widget.ahead) _loadMore();
+                return KeyedSubtree(key: _ItemKey(ids[i]), child: _item(context, items, i));
               },
             ),
           );
@@ -107,19 +148,28 @@ class _ItemKey extends ValueKey<Object> {
   const _ItemKey(super.value);
 }
 
-class _RetryButton extends StatelessWidget {
-  const _RetryButton({required this.onPressed});
+class _Button extends StatelessWidget {
+  const _Button({required this.label, required this.onPressed});
 
+  final String label;
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    const label = Text('Could not load. Try again');
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.iOS || TargetPlatform.macOS => CupertinoButton(onPressed: onPressed, child: label),
-      _ => Material(type: MaterialType.transparency, child: TextButton(onPressed: onPressed, child: label)),
-    };
-  }
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          // The same way that CircularProgressIndicator.adaptive decides.
+          child: switch (Theme.of(context).platform) {
+            TargetPlatform.iOS ||
+            TargetPlatform.macOS =>
+              CupertinoButton(onPressed: onPressed, child: Text(label, textAlign: TextAlign.center)),
+            _ => Material(
+                type: MaterialType.transparency,
+                child: TextButton(onPressed: onPressed, child: Text(label, textAlign: TextAlign.center)),
+              ),
+          },
+        ),
+      );
 }
 
 /// Keeps the item someone is reading where it is on the screen when the items above it change.

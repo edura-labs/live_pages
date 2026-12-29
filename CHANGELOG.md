@@ -1,3 +1,12 @@
+## 0.2.0
+
+- More is loaded when the end is reached, with the platform's spinner there, instead of 5 items before it. Pass `ahead: 5`
+  for the way it was.
+- `loadOnTap` loads more with a button in the style of the platform.
+- New options: `separatorBuilder`, `loadMoreBuilder`, `end`, `loadMoreLabel` and `retryLabel`.
+- The button to try again follows the theme's platform, as the spinner does.
+- The README shows recordings from the iPhone simulator, in light and dark mode.
+
 ## 0.1.0
 
 First release.

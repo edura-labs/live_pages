@@ -1,5 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -81,7 +83,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('loads the first page, and the next before the end is reached', (tester) async {
+  testWidgets('loads the first page, and the next when the end is near', (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     expect(asked, 1);
@@ -207,6 +209,123 @@ void main() {
     expect(find.byType(CupertinoButton), apple ? findsOneWidget : findsNothing);
     expect(find.byType(TextButton), apple ? findsNothing : findsOneWidget);
   }, variant: TargetPlatformVariant.all());
+
+  testWidgets('reaching the end shows the spinner there, then the next items', (tester) async {
+    final page = Completer<LivePage<int, int>>();
+    pages = LivePages(
+      fetch: (cursor) async => cursor == null ? LivePage([for (var i = 0; i < 20; i++) i], next: 19) : page.future,
+      id: (item) => item,
+    );
+    await tester.pumpWidget(app());
+    await tester.pump();
+    await tester.pump();
+    expect(pages.loading, isFalse);
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pump();
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pump();
+    expect(find.byWidgetPredicate((w) => w is CircularProgressIndicator), findsOneWidget);
+    page.complete(const LivePage([20, 21]));
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((w) => w is CircularProgressIndicator), findsNothing);
+    expect(find.text('20'), findsOneWidget);
+  });
+
+  testWidgets('with loadOnTap, the platform button loads more', (tester) async {
+    Widget tapping({Widget? end}) => MaterialApp(
+          home: CustomScrollView(
+            controller: scroll,
+            slivers: [
+              SliverLivePages<int>(
+                pages: pages,
+                loadOnTap: true,
+                loadMoreLabel: 'Older',
+                end: end,
+                itemBuilder: (_, item) => row(item),
+              ),
+            ],
+          ),
+        );
+    server = server.take(30).toList();
+    await tester.pumpWidget(tapping(end: const Text('That is all')));
+    await tester.pumpAndSettle();
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    final apple = {TargetPlatform.iOS, TargetPlatform.macOS}.contains(defaultTargetPlatform);
+    expect(find.byType(CupertinoButton), apple ? findsOneWidget : findsNothing);
+    await tester.tap(find.text('Older'));
+    await tester.pumpAndSettle();
+    expect(asked, 2);
+    expect(find.text('Older'), findsNothing);
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(find.text('That is all'), findsOneWidget);
+  }, variant: TargetPlatformVariant.all());
+
+  testWidgets('separators go between items, and the last item keeps its state when more follow', (tester) async {
+    server = [1, 2];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CustomScrollView(
+          slivers: [
+            SliverLivePages<int>(
+              pages: pages,
+              separatorBuilder: (_, i) => Text('after $i'),
+              itemBuilder: (_, item) => _Row(item),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('after 0'), findsOneWidget);
+    expect(find.text('after 1'), findsNothing);
+    State stateOf2() => tester.state(find.ancestor(of: find.text('2'), matching: find.byType(_Row)));
+    final state = stateOf2();
+    server = [1, 2, 3];
+    await pages.reload();
+    await tester.pumpAndSettle();
+    expect(find.text('after 1'), findsOneWidget);
+    expect(stateOf2(), same(state));
+  });
+
+  for (final direction in AxisDirection.values) {
+    testWidgets('a separator comes after its item in a list that goes ${direction.name}', (tester) async {
+      server = [1, 2];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CustomScrollView(
+            scrollDirection: axisDirectionToAxis(direction),
+            reverse: axisDirectionIsReversed(direction),
+            slivers: [
+              SliverLivePages<int>(
+                pages: pages,
+                separatorBuilder: (_, i) => const Text('|'),
+                itemBuilder: (_, item) => _Row(item),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final places = [
+        for (final text in ['1', '|', '2']) tester.getCenter(find.text(text))
+      ];
+      final along = [
+        for (final Offset(:dx, :dy) in places)
+          switch (direction) {
+            AxisDirection.up => -dy,
+            AxisDirection.down => dy,
+            AxisDirection.left => -dx,
+            AxisDirection.right => dx,
+          },
+      ];
+      expect(along, [...along]..sort());
+    });
+  }
 }
 
 class _Row extends StatefulWidget {
