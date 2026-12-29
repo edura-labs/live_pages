@@ -68,22 +68,22 @@ class _PaymentsPageState extends State<PaymentsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: RefreshIndicator.adaptive(
-      onRefresh: _pages.refresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          const SliverAppBar(pinned: true, title: Text('Payments')),
-          SliverLivePages(
-            pages: _pages,
-            itemBuilder: (context, payment) => ListTile(
-              title: Text('Payment ${payment.id}'),
-              subtitle: Text(payment.settled ? 'Settled' : 'On its way'),
-              trailing: Text('₦ ${payment.id * 1250}'),
-            ),
+        body: RefreshIndicator.adaptive(
+          onRefresh: _pages.refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              const SliverAppBar(pinned: true, title: Text('Payments')),
+              SliverLivePages(
+                pages: _pages,
+                itemBuilder: (context, payment) => ListTile(
+                  title: Text('Payment ${payment.id}'),
+                  subtitle: Text(payment.settled ? 'Settled' : 'On its way'),
+                  trailing: Text('₦ ${payment.id * 1250}'),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+      );
 }
