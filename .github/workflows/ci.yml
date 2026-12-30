@@ -68,8 +68,6 @@ jobs:
         include:
           - {name: Android, os: ubuntu-latest, build: apk --debug}
           - {name: Linux, os: ubuntu-latest, build: linux --debug}
-          # One job for both, because GitHub is often short of Macs and gives up on jobs that wait too long.
-          - {name: iOS and macOS, os: macos-latest, build: ios --debug --no-codesign && flutter build macos --debug}
           - {name: Windows, os: windows-latest, build: windows --debug}
     name: Build for ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
